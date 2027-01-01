@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>English Lessons</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="particles-canvas"></canvas>
+<div class="bg-glow g1"></div>
+<div class="bg-glow g2"></div>
+
+<div class="container py-4">
+    <div class="top-bar">
+        <h1 class="mb-0">📚 English Lessons</h1>
+    </div>
+
+    <div class="streak-card">
+        <div>
+            <h4>🔥 Серия дней подряд</h4>
+            <span class="streak-num" id="streakNum">0</span> <span style="color:#94a3b8">дн.</span>
+        </div>
+        <button class="btn-fire" id="streakBtn" onclick="markDay(event)">🔥 Я сегодня позанимался</button>
+    </div>
+
+    <div id="lessons"></div>
+
+    <div class="card report-card mt-4 p-4">
+        <h4 class="mb-3">📊 Твой прогресс</h4>
+        <p class="mb-2">Пройдено дней: <strong id="progress-text" style="color:#a5b4fc">0 / 28</strong></p>
+        <div class="progress">
+            <div class="progress-bar" id="progress-bar" style="width: 0%"></div>
+        </div>
+        <div class="d-flex gap-3 mt-3 flex-wrap">
+            <span class="stat-badge" style="background:linear-gradient(135deg,#667eea,#764ba2)">✅ Дней пройдено: <span id="done-count">0</span></span>
+            <span class="stat-badge" style="background:linear-gradient(135deg,#f093fb,#f5576c)">📝 Заметок: <span id="notes-count">0</span></span>
+        </div>
+    </div>
+</div>
+
+<script>
+const TELEGRAM_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzLfZfhO-0z54YcH6PZfI60SvBmxFW9jJFTjEgmRNFCAdbIUuAbzbFCqau3vjG1brFi/exec';
+
+const defaultLessons = [
+    { id: 1, title: "Глагол to be", grammar: "I am / He is / She is / It is / We are / You are / They are. Прошлое: I was / He was / We were.", words: "I, you, he, she, it, we, they, am, is, are, was, were", links: { quizlet: "#", video: "#", podcast: "#", text: "#", form: "#" } },
+    { id: 2, title: "Местоимения", grammar: "I/my/mine, you/your/yours, he/him/his, she/her/hers, it/its, we/us/our/ours, they/them/their/theirs.", words: "I, my, mine, you, your, yours, he, him, his", links: { quizlet: "#", video: "#", podcast: "#", text: "#", form: "#" } },
+    { id: 3, title: "Артикли", grammar: "a/an — любой предмет. the — конкретный. Без артикля — общее/неисчисляемое.", words: "a, an, the, book, apple, table, sun, moon", links: { quizlet: "#", video: "#", podcast: "#", text: "#", form: "#" } },
+    { id: 4, title: "Множественное число", grammar: "+s: book → books. +es: box → boxes. -y → -ies: city → cities. Исключения: man → men, child → children.", words: "books, boxes, cities, men, children, feet, teeth", links: { quizlet: "#", video: "#", podcast: "#", text: "#", form: "#" } },
+    { id: 5, title: "This/That/These/Those", grammar: "this — этот (близко). that — тот (далеко). these — эти. those — те.", words: "this, that, these, those, here, there", links: { quizlet: "#", video: "#", podcast: "#", text: "#", form: "#" } },
+    { id: 6, title: "Present Simple", grammar: "I/you/we/they + V. He/she/it + V+s. Отрицание: don't/doesn't + V. Вопрос: Do/Does + subject + V?", words: "go, goes, like, likes, play, plays, watch, watches", links: { quizlet: "#", video: "#", podcast: "#", text: "#", form: "#" } },
+    { id: 7, title: "Present Continuous", grammar: "am/is/are + V-ing. I am going. She is working. They are playing.", words: "going, working, playing, reading, writing", links: { quizlet: "#", video: "#", podcast: "#", text: "#", form: "#" } },
+    { id: 8, title: "There is / There are", grammar: "There is + ед. ч. There are + мн. ч. Отрицание: There isn't / There aren't.", words: "there, is, are, isn't, aren't, some, any", links: { quizlet: "#", video: "#", podcast: "#", text: "#", form: "#" } },
+    { id: 9, title: "Предлоги in/on/at", grammar: "Время: at 5 o'clock, on Monday, in May. Место: at the door, on the table, in the box.", words: "in, on, at, under, behind, next to", links: { quizlet: "#", video: "#", podcast: "#", text: "#", form: "#" } },
+    { id: 10, title: "Can / Can't", grammar: "can + V. I can swim. Отрицание: can't + V. Вопрос: Can + subject + V?", words: "can, can't, swim, speak, play, drive", links: { quizlet: "#", video: "#", podcast: "#", text: "#", form: "#" } },
+    { id: 11, title: "Повелительное наклонение", grammar: "Утверждение: V! — Go! Отрицание: Don't + V! — Don't go! Вежливость: Please + V!", words: "go, come, sit, open, close, don't", links: { quizlet: "#", video: "#", podcast: "#", text: "#", form: "#" } },
+    { id: 12, title: "Притяжательный падеж 's", grammar: "Anna's book. The students' books. The door of the car.", words: "Anna's, students', dog's, mother's, friend's", links: { quizlet: "#", video: "#", podcast: "#", text: "#", form: "#" } },
+    { id: 13, title: "Much/Many, Some/Any", grammar: "many + мн. ч. much + неисчисл. some — утверждение. any — вопрос/отрицание.", words: "much, many, some, any, a lot of", links: { quizlet: "#", video: "#", podcast: "#", text: "#", form: "#" } },
+    { id: 14, title: "Степени сравнения", grammar: "big → bigger → the biggest. happy → happier → the happiest. interesting → more interesting → the most interesting.", words: "bigger, the biggest, happier, the happiest, better, the best", links: { quizlet: "#", video: "#", podcast: "#", text: "#", form: "#" } }
+];
+
+let lessons = [];
+
+async function loadLessons() {
+    try {
+        const res = await fetch(TELEGRAM_SCRIPT_URL);
+        const data = await res.json();
+        if (Array.isArray(data) && data.length > 0) {
+            lessons = data;
+        } else {
+            lessons = defaultLessons;
+        }
+    } catch (err) {
+        console.warn('Не удалось загрузить ссылки, использую локальные', err);
+        const stored = localStorage.getItem('lessons');
+        lessons = stored ? JSON.parse(stored) : defaultLessons;
+    }
+    renderLessons();
+    updateReport();
+}
+
+function renderLessons() {
+    const container = document.getElementById('lessons');
+    container.innerHTML = '';
+    lessons.forEach((lesson, idx) => {
+        const div = document.createElement('div');
+        div.className = 'lesson-card';
+        div.style.animationDelay = `${idx * 0.05}s`;
+
+        const d1 = localStorage.getItem('lesson-' + lesson.id + '-d1') === 'true';
+        const d2 = localStorage.getItem('lesson-' + lesson.id + '-d2') === 'true';
+
+        div.innerHTML = `
+            <div class="d-flex align-items-center gap-2 mb-3 flex-wrap">
+                <h5 class="mb-0 flex-grow-1">${lesson.id}. ${lesson.title}</h5>
+                <label class="day-check ${d1 ? 'checked' : ''}" id="wrap-d1-${lesson.id}">
+                    <input type="checkbox" id="d1-${lesson.id}" ${d1 ? 'checked' : ''}>
+                    <span>День 1</span>
+                </label>
+                <label class="day-check ${d2 ? 'checked' : ''}" id="wrap-d2-${lesson.id}">
+                    <input type="checkbox" id="d2-${lesson.id}" ${d2 ? 'checked' : ''}>
+                    <span>День 2</span>
+                </label>
+                <span id="done-${lesson.id}" style="font-size:20px">${d1 && d2 ? '✅' : (d1 || d2 ? '🟡' : '')}</span>
+            </div>
+
+            <details class="material">
+                <summary>📖 Материал урока</summary>
+                <div class="grammar-box"><strong>Грамматика:</strong> ${lesson.grammar}</div>
+                <div class="words-box"><strong>Слова:</strong> ${lesson.words}</div>
+            </details>
+
+            <div class="links mb-3">
+                <a href="${lesson.links.quizlet}" target="_blank">🃏 Quizlet</a>
+                <a href="${lesson.links.video}" target="_blank">🎬 Видео</a>
+                <a href="${lesson.links.podcast}" target="_blank">🎧 Подкаст</a>
+                <a href="${lesson.links.text}" target="_blank">📄 Текст</a>
+                <a href="${lesson.links.form}" target="_blank">📝 Задание</a>
+            </div>
+            <label class="form-label small" style="color:#94a3b8">📝 Заметки (что не понял):</label>
+            <textarea class="notes form-control" id="notes-${lesson.id}" placeholder="Напиши, что не понял...">${localStorage.getItem('notes-' + lesson.id) || ''}</textarea>
+        `;
+        container.appendChild(div);
+
+        const d1El = document.getElementById('d1-' + lesson.id);
+        const d2El = document.getElementById('d2-' + lesson.id);
+        const wrap1 = document.getElementById('wrap-d1-' + lesson.id);
+        const wrap2 = document.getElementById('wrap-d2-' + lesson.id);
+        const doneSpan = document.getElementById('done-' + lesson.id);
+        const notes = document.getElementById('notes-' + lesson.id);
+
+        function updateLessonStatus() {
+            wrap1.classList.toggle('checked', d1El.checked);
+            wrap2.classList.toggle('checked', d2El.checked);
+            doneSpan.textContent = d1El.checked && d2El.checked ? '✅' : (d1El.checked || d2El.checked ? '🟡' : '');
+        }
+
+        d1El.addEventListener('change', (e) => {
+            localStorage.setItem('lesson-' + lesson.id + '-d1', d1El.checked);
+            updateLessonStatus();
+            updateReport();
+            if (d1El.checked) {
+                const r = e.target.getBoundingClientRect();
+                spawnSparks(r.left + r.width / 2, r.top + r.height / 2);
+                sendTelegram({ type: 'lesson', lesson: lesson.id, title: lesson.title, day: 1 });
+            }
+        });
+
+        d2El.addEventListener('change', (e) => {
+            localStorage.setItem('lesson-' + lesson.id + '-d2', d2El.checked);
+            updateLessonStatus();
+            updateReport();
+            if (d2El.checked) {
+                const r = e.target.getBoundingClientRect();
+                spawnSparks(r.left + r.width / 2, r.top + r.height / 2);
+                sendTelegram({ type: 'lesson', lesson: lesson.id, title: lesson.title, day: 2 });
+            }
+        });
+
+        let notesTimer = null;
+        notes.addEventListener('input', () => {
+            localStorage.setItem('notes-' + lesson.id, notes.value);
+            updateReport();
+            clearTimeout(notesTimer);
+            notesTimer = setTimeout(() => {
+                const text = notes.value.trim();
+                if (text.length > 2) sendTelegram({ type: 'note', lesson: lesson.id, title: lesson.title, text });
+            }, 2000);
+        });
+
+        div.addEventListener('mousemove', (e) => {
+            const r = div.getBoundingClientRect();
+            div.style.setProperty('--mx', ((e.clientX - r.left) / r.width * 100) + '%');
+            div.style.setProperty('--my', ((e.clientY - r.top) / r.height * 100) + '%');
+        });
+    });
+}
+
+function spawnSparks(x, y) {
+    const colors = ['#667eea', '#f093fb', '#4facfe', '#f5576c', '#facc15'];
+    for (let i = 0; i < 12; i++) {
+        const s = document.createElement('div');
+        s.className = 'spark';
+        s.style.left = x + 'px';
+        s.style.top = y + 'px';
+        s.style.background = colors[Math.floor(Math.random() * colors.length)];
+        s.style.boxShadow = '0 0 12px currentColor';
+        const angle = (Math.PI * 2 * i) / 12;
+        const dist = 40 + Math.random() * 40;
+        s.style.setProperty('--tx', Math.cos(angle) * dist + 'px');
+        s.style.setProperty('--ty', Math.sin(angle) * dist + 'px');
+        document.body.appendChild(s);
+        setTimeout(() => s.remove(), 850);
+    }
+}
+
+function sendTelegram(payload) {
+    fetch(TELEGRAM_SCRIPT_URL, {
+        method: 'POST',
+        mode: 'no-cors',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify(payload)
+    }).catch(() => {});
+}
+
+function updateReport() {
+    let doneDays = 0, notesCount = 0;
+    lessons.forEach(l => {
+        if (localStorage.getItem('lesson-' + l.id + '-d1') === 'true') doneDays++;
+        if (localStorage.getItem('lesson-' + l.id + '-d2') === 'true') doneDays++;
+        if (localStorage.getItem('notes-' + l.id)) notesCount++;
+    });
+    const totalDays = lessons.length * 2;
+    document.getElementById('done-count').textContent = doneDays;
+    document.getElementById('notes-count').textContent = notesCount;
+    document.getElementById('progress-text').textContent = `${doneDays} / ${totalDays}`;
+    document.getElementById('progress-bar').style.width = `${(doneDays / totalDays) * 100}%`;
+}
+
+function getStreakData() { return JSON.parse(localStorage.getItem('streak') || '{"count":0,"lastDate":""}'); }
+function saveStreakData(d) { localStorage.setItem('streak', JSON.stringify(d)); }
+function renderStreak() {
+    const d = getStreakData();
+    document.getElementById('streakNum').textContent = d.count;
+}
+function markDay(e) {
+    const d = getStreakData();
+    const today = new Date();
+    const todayStr = today.toDateString();
+    if (d.lastDate === todayStr) {
+        if (e) burstAt(e.target);
+        return;
+    }
+    const yesterday = new Date(today);
+    yesterday.setDate(yesterday.getDate() - 1);
+    if (d.lastDate === yesterday.toDateString()) {
+        d.count += 1;
+    } else {
+        d.count = 1;
+    }
+    d.lastDate = todayStr;
+    saveStreakData(d);
+    renderStreak();
+    if (e) burstAt(e.target);
+    sendTelegram({ type: 'streak', count: d.count });
+}
+function burstAt(el) {
+    const r = el.getBoundingClientRect();
+    const colors = ['#f5576c', '#f093fb', '#facc15', '#4facfe', '#667eea'];
+    for (let i = 0; i < 30; i++) {
+        const s = document.createElement('div');
+        s.className = 'spark';
+        s.style.left = (r.left + r.width / 2) + 'px';
+        s.style.top = (r.top + r.height / 2) + 'px';
+        s.style.background = colors[Math.floor(Math.random() * colors.length)];
+        s.style.boxShadow = '0 0 14px currentColor';
+        const angle = (Math.PI * 2 * i) / 30;
+        const dist = 60 + Math.random() * 80;
+        s.style.setProperty('--tx', Math.cos(angle) * dist + 'px');
+        s.style.setProperty('--ty', Math.sin(angle) * dist + 'px');
+        document.body.appendChild(s);
+        setTimeout(() => s.remove(), 850);
+    }
+}
+
+// ===== ЧАСТИЦЫ НА ФОНЕ =====
+(function() {
+    const canvas = document.getElementById('particles-canvas');
+    const ctx = canvas.getContext('2d');
+    let W, H, particles = [];
+    function resize() {
+        W = canvas.width = window.innerWidth;
+        H = canvas.height = window.innerHeight;
+    }
+    resize();
+    window.addEventListener('resize', resize);
+    const COLORS = ['rgba(102,126,234,', 'rgba(240,147,251,', 'rgba(79,172,254,'];
+    for (let i = 0; i < 25; i++) {
+        particles.push({
+            x: Math.random() * W,
+            y: Math.random() * H,
+            r: Math.random() * 2 + 0.5,
+            vx: (Math.random() - 0.5) * 0.25,
+            vy: (Math.random() - 0.5) * 0.25,
+            color: COLORS[Math.floor(Math.random() * COLORS.length)],
+            alpha: Math.random() * 0.5 + 0.3
+        });
+    }
+    function draw() {
+        ctx.clearRect(0, 0, W, H);
+        particles.forEach(p => {
+            ctx.beginPath();
+            ctx.fillStyle = p.color + p.alpha + ')';
+            ctx.shadowBlur = 10;
+            ctx.shadowColor = p.color + '1)';
+            ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+            ctx.fill();
+            p.x += p.vx;
+            p.y += p.vy;
+            if (p.x < 0 || p.x > W) p.vx *= -1;
+            if (p.y < 0 || p.y > H) p.vy *= -1;
+        });
+        requestAnimationFrame(draw);
+    }
+    draw();
+})();
+
+// ===== СТАРТ =====
+renderStreak();
+loadLessons();
+</script>
+</body>
+</html>
